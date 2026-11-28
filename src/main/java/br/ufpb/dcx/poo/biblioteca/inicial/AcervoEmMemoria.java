@@ -94,6 +94,10 @@ public class AcervoEmMemoria implements AcervoService {
 
     }
 
+    Collection<Item> todosOsItens() {
+        return itens.values();
+    }
+
     Item buscarItemOuFalhar(String codigoDoItem) throws RecursoNaoEncontradoException {
         Item item = localizar(codigoDoItem);
         if (item == null) {

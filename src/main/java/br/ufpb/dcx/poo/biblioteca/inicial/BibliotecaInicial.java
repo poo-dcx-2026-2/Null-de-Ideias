@@ -15,7 +15,7 @@ public class BibliotecaInicial implements Biblioteca {
     private AcervoEmMemoria acervo = new AcervoEmMemoria();
     private final UsuariosEmMemoria usuarios = new UsuariosEmMemoria();
     private final EmprestimosEmMemoria emprestimos = new EmprestimosEmMemoria(() -> acervo, usuarios);
-    private final RelatoriosNaoImplementados relatorios = new RelatoriosNaoImplementados();
+    private final RelatoriosEmMemoria relatorios = new RelatoriosEmMemoria(() -> acervo, usuarios);
 
     @Override
     public AcervoService acervo() {
