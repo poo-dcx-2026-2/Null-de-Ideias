@@ -5,62 +5,164 @@ Além das regras de negócio obrigatórias da Entrega 2, o sistema que gerencia 
 
 ## Regras autorais:
 
-### Classificação Indicativa 
+### Classificação Indicativa
 
-Para cada filme no sistema há uma classificação indicativa. Esta classificação indica a faixa etária mínima recomendável para quem assistir ao filme.
-Esta informação é usada pelos mecanismos de elegibilidade de empréstimo para evitar que usuários possam emprestar filmes com classificação indicativa maior do que a faixa etária que lhes é permitida.
+**Contexto:** Cada filme possui uma classificação indicativa que determina a idade mínima recomendada para assisti-lo. O sistema precisa verificar se a idade do usuário permite o empréstimo do filme. Essa verificação também é necessária nas reservas, pois não faria sentido permitir que um usuário reservasse um filme cuja classificação não corresponde à sua idade.
 
+**Decisão:** A classificação indicativa foi representada pelo enum ClassificacaoIndicativa, que possui as opções LIVRE, SEIS, DEZ, DOZE, QUARTOZE, DEZESSEIS e DEZOITO. Cada opção possui uma idade mínima. O método permiteIdade(int idadeUsuario) verifica se a idade do usuário atende à classificação.
 
+A classe Item mantém o atributo classificacaoIndicativa e disponibiliza os métodos getClassificacaoIndicativa() e setClassificacaoIndicativa(ClassificacaoIndicativa classificacaoIndicativa).
 
-### Penalidade por Atraso (Suspensão) 
+A idade do usuário é calculada na classe Usuario, por meio de getIdade(LocalDate data), utilizando sua data de nascimento, armazenada pelo método setDataDeNascimento(LocalDate dataDeNascimento).
 
-Os filmes emprestados devem ser devolvidos em até 14 dias.
-Se um usuário devolver o filme após esse prazo, ele sofrerá uma penalidade. A penalidade será proporcional ao número de dias em atraso e será imposta na forma de uma suspensão.
-Enquanto estiver em suspenso, não poderá fazer novos empréstimos. Quando terminar a pena, volta a poder fazer empréstimos.
+A verificação acontece em dois pontos:
 
+Exemplar.podeSerEmprestadoA(Usuario usuario, LocalDate data): verifica se a idade do usuário permite emprestar o exemplar.
 
+Item.poderSerReservado(Usuario usuario, LocalDate dataReserva): verifica se o usuário atende à classificação indicativa antes de realizar uma reserva.
 
-### Lista de Espera e Reserva de Filmes 
+Alternativa rejeitada: Armazenar a classificação indicativa diretamente no exemplar. Isso faria com que cópias do mesmo filme pudessem apresentar classificações diferentes, embora pertençam ao mesmo item. Também seria possível colocar toda a verificação diretamente em EmprestimosEmMemoria, mas isso concentraria no serviço uma regra que depende de informações pertencentes ao item e ao usuário.
 
-Se todos os exemplares de um certo filme estiverem emprestados, os usuários que quiserem emprestar o filme podem fazer uma reserva e entrarem em uma fila de espera.
-As reservas seguem a política FIFO (First In, First Out). Isso significa que o primeiro usuário a colocar-se na fila é o primeiro a ser atendido.
-Quando algum exemplar é devolvido, ele está reservado para o primeiro da fila e nenhum outro usuário pode emprestar o filme antes dele.
-Assim que este usuário é atendido, o próximo usuário entra para a primeira posição da fila.
+**Consequência:** A classificação fica associada ao filme, e não às suas cópias físicas. A verificação pode ser reutilizada tanto no empréstimo quanto na reserva. Uma observação da implementação atual é que o construtor de Item não recebe a classificação indicativa; ela é definida separadamente pelo método setClassificacaoIndicativa().
 
 
+### Penalidade por Atraso (Suspensão)
 
-### Controle de Filmes e Exemplares Indisponíveis 
+**Contexto:** Os empréstimos possuem prazo de devolução de 14 dias, definido pela constante EmprestimoService.PRAZO_EM_DIAS. Quando o usuário devolve um exemplar depois da data prevista, precisa receber uma penalidade proporcional ao atraso. Também é necessário impedir novos empréstimos durante o período de suspensão.
 
-Se um exemplar for baixado do acervo, por exemplo, porque foi perdido, danificado ou retirado, então seu status muda para INDISPONIVEL.
-Este exemplar não pode ser usado para novos empréstimos.
-O filme continua no acervo mesmo se todos os exemplares estiverem indisponíveis. Neste caso, o acervo contém o filme, mas não há cópias disponíveis para empréstimo.
+**Decisão:** O cálculo do prazo e do atraso fica na classe Emprestimo. O construtor Emprestimo(String id, Usuario usuario, Exemplar exemplar, LocalDate dataDoEmprestimo) calcula automaticamente a data prevista por meio de dataDoEmprestimo.plusDays(EmprestimoService.PRAZO_EM_DIAS).
 
+Os métodos estaAtrasadoEm(LocalDate data) e diasDeAtrasoEm(LocalDate hoje) verificam se o empréstimo está atrasado e calculam a quantidade de dias de atraso.
+
+A suspensão é controlada na classe Usuario, por meio do atributo dataFimSuspensao e dos métodos:
+
+estaSuspenso(LocalDate data): verifica se a data consultada está dentro do período de suspensão.
+
+aplicarSuspensao(long diasAtraso, LocalDate data): define o fim da suspensão com base na quantidade de dias de atraso.
+
+devolver(String tombo, LocalDate data): calcula o atraso e aplica a suspensão quando necessário.
+
+emprestar(String id, Exemplar exemplar, LocalDate data): verifica se o usuário está suspenso antes de permitir um novo empréstimo.
+
+Alternativa rejeitada: Utilizar o atributo ativo para representar também a suspensão. Esse atributo já representa a situação cadastral do usuário, ou seja, se ele está ativo ou inativo. Misturar os dois estados poderia provocar confusão entre um usuário desativado e um usuário temporariamente suspenso.
+
+**Consequência:** O estado cadastral e a penalidade ficam separados. O usuário pode continuar cadastrado e ativo, mas temporariamente impedido de emprestar. A suspensão é calculada utilizando a data informada na devolução, permitindo que as operações sejam verificadas com datas explícitas, sem depender diretamente da data atual da máquina.
+
+
+### Lista de Espera e Reserva de Filmes
+
+**Contexto:** Quando todos os exemplares de um filme estão emprestados, outros usuários podem ter interesse em adquiri-lo por empréstimo. Para evitar que os usuários disputem o mesmo exemplar quando ele for devolvido, é necessário organizar uma fila de espera. A ordem de atendimento deve respeitar FIFO (First In, First Out), garantindo que o primeiro usuário a reservar seja o primeiro a receber o exemplar.
+
+**Decisão:** A fila de reservas foi implementada na classe Item, utilizando uma lista de objetos Reserva.
+
+O método reservar(String id, Usuario usuario, LocalDate data) verifica se o usuário está ativo, se não existem exemplares disponíveis, se ele já possui uma reserva para o mesmo item e se atende à classificação indicativa. Se as condições forem atendidas, cria uma nova reserva e a adiciona ao final da lista.
+
+Os métodos responsáveis pela organização da fila são:
+
+proximaDaFila(): retorna a primeira reserva da lista.
+
+removerPrimeiraDaFila(): remove a primeira reserva e reorganiza as posições.
+
+reordenarFila(): atualiza a posição de cada reserva depois de uma remoção.
+
+cancelarReserva(Usuario usuario): remove a reserva do usuário e reorganiza a fila.
+
+tamanhoDaFila(): informa a quantidade de reservas.
+
+listarReservas(): converte as reservas em objetos ReservaView para consulta.
+
+Na classe Reserva, o método atualizarPosicao(int novaPosicao) atualiza a posição do usuário, enquanto pertenceAoUsuario(String matricula) identifica a quem pertence a reserva.
+
+A coordenação dessas operações fica em EmprestimosEmMemoria:
+
+reservar(String codigoDoItem, String matricula, LocalDate data): localiza o item e o usuário e solicita a criação da reserva.
+
+listarReservas(String codigoDoItem): consulta as reservas do item.
+
+cancelarReserva(String idDaReserva): localiza e cancela uma reserva pelo identificador.
+
+devolver(String tombo, LocalDate data): após a devolução, verifica se existe fila pendente e marca o exemplar como reservado.
+
+No momento do empréstimo, EmprestimosEmMemoria.emprestar(String tombo, String matricula, LocalDate data) verifica se o usuário é o primeiro da fila. Se for, remove a reserva atendida por meio de Item.removerPrimeiraDaFila() e também remove a reserva do cadastro do usuário.
+
+A autorização do empréstimo é verificada por Exemplar.podeSerEmprestadoA(Usuario usuario, LocalDate data), que permite utilizar um exemplar reservado somente ao primeiro usuário da fila.
+
+Alternativa rejeitada: Permitir que qualquer usuário empreste o exemplar assim que ele for devolvido, independentemente da existência de reservas. Outra alternativa rejeitada seria manter a fila somente no serviço de empréstimos, deixando a classe Item sem conhecimento das reservas associadas a ela.
+
+**Consequência:** A ordem de atendimento fica centralizada no item, evitando que um usuário passe à frente de outro. A remoção de uma reserva atualiza as posições dos demais usuários. Quando o exemplar é devolvido, ele pode ficar reservado para o próximo usuário da fila, respeitando a política FIFO.
+
+### Controle de Filmes e Exemplares Indisponíveis
+
+**Contexto:** Um filme pode possuir vários exemplares, e cada exemplar possui um tombo e um status individual. Quando uma cópia é perdida, danificada ou retirada do acervo, ela não deve continuar disponível para empréstimos. Entretanto, a retirada de uma cópia não deve excluir o filme do catálogo, pois outras cópias podem continuar existindo ou o registro pode ser mantido para consulta.
+
+**Decisão:** O status de cada exemplar é representado pelo enum StatusExemplar, que diferencia situações como DISPONIVEL, EMPRESTADO, RESERVADO e INDISPONIVEL.
+
+A classe Exemplar mantém seu próprio atributo status e disponibiliza os métodos:
+
+getStatus(): consulta o status atual.
+
+isDisponivel(): verifica se o exemplar está disponível.
+
+marcarComoEmprestado(): altera o status para emprestado.
+
+marcarComoDisponivel(): altera o status para disponível.
+
+marcarComoReservado(): altera o status para reservado.
+
+baixar(): altera o status para indisponível, impedindo a baixa de exemplares emprestados ou que já estejam indisponíveis.
+
+A operação pública de baixa é coordenada por AcervoEmMemoria.baixarExemplar(String tombo), que localiza o exemplar pelo tombo e solicita sua baixa.
+
+A classe Item mantém os exemplares associados ao filme e disponibiliza os métodos exemplares() e exemplaresDisponiveis(), permitindo consultar a quantidade total e a quantidade de exemplares disponíveis.
+
+Alternativa rejeitada: Excluir o filme do acervo quando um exemplar é baixado ou excluir diretamente o exemplar da coleção. Isso faria com que o sistema perdesse o registro da cópia retirada e poderia remover informações do filme mesmo quando ainda existissem outros exemplares.
+
+**Consequência:** A baixa altera somente o status do exemplar. O item permanece cadastrado no acervo, e sua quantidade de exemplares disponíveis é atualizada conforme o estado das cópias. Dessa forma, é possível consultar o filme mesmo quando não há exemplares disponíveis para empréstimo.
 
 ## Regras do contrato :
- 
-### Limite de Empréstimos por Usuário 
 
-O sistema impõe um limite máximo de empréstimos ativos por usuário.
-limite de emprestimos por usuario (3)
-A cada vez que um usuário tentar fazer um empréstimo, o sistema verifica quantos empréstimos ativos ele tem.
-Se o número de empréstimos permitidos já tiver sido atingido, o sistema bloqueia a operação e informa que o usuário não pode fazer mais empréstimos até que pelo menos um dos exemplares emprestados seja devolvido.
+### Limite de Empréstimos por Usuário
 
+Contexto: O sistema precisa impedir que um usuário mantenha uma quantidade ilimitada de empréstimos ativos. O contrato estabelece o limite de três empréstimos por usuário. Para isso, é necessário contabilizar apenas os empréstimos que ainda não foram devolvidos.
 
+**Decisão:** O limite é definido pela constante EmprestimoService.LIMITE_DE_EMPRESTIMOS = 3.
 
-### Prazo de Devolução e Controle de Atrasos 
-Todo empréstimo realizado no sistema possui um prazo limite de devolução de 14 dias corridos, contados a partir do dia em que a operação foi efetuada.
-No momento da realização do empréstimo, o sistema calcula e registra automaticamente a data prevista de devolução.
-Se a devolução não ocorrer dentro do prazo estipulado, o empréstimo passa ao status de atrasado. A partir desse momento, o usuário fica impedido de realizar novos empréstimos até a regularização do exemplar e o cumprimento da penalidade de suspensão correspondente.
+A classe Usuario possui o método emprestimosAtivos(), que percorre seus empréstimos e contabiliza aqueles para os quais Emprestimo.estaAtivo() retorna verdadeiro.
 
+Antes de criar um novo empréstimo, Usuario.emprestar(String id, Exemplar exemplar, LocalDate data) verifica se a quantidade de empréstimos ativos já atingiu o limite. Caso tenha atingido, lança LimiteDeEmprestimosExcedidoException.
+
+A operação é iniciada pelo método EmprestimosEmMemoria.emprestar(String tombo, String matricula, LocalDate data), que localiza o usuário e o exemplar e delega a criação do empréstimo à classe Usuario.
+
+Alternativa rejeitada: Armazenar um contador independente de empréstimos ativos no usuário e atualizá-lo manualmente a cada empréstimo e devolução. Essa alternativa exigiria manter dois estados sincronizados: a lista de empréstimos e o contador. Uma falha em alguma operação poderia produzir uma quantidade incorreta.
+
+Consequência: A quantidade de empréstimos ativos é calculada a partir dos próprios empréstimos registrados. Isso evita manter um contador duplicado e garante que empréstimos devolvidos não sejam considerados no limite.
+
+### Prazo de Devolução e Controle de Atrasos
+**Contexto:** Todo empréstimo possui uma data de realização e uma data prevista de devolução. O sistema precisa calcular essa data automaticamente e identificar empréstimos que ultrapassaram o prazo. Também é importante diferenciar empréstimos ativos, devolvidos e atrasados.
+
+**Decisão:** A constante EmprestimoService.PRAZO_EM_DIAS = 14 define o prazo de devolução.
+
+Na classe Emprestimo, o construtor calcula a data prevista, enquanto os métodos estaAtivo(), estaAtrasadoEm(LocalDate data) e diasDeAtrasoEm(LocalDate hoje) determinam a situação do empréstimo.
+
+O método registrarDevolucao(LocalDate data) registra a data de devolução e impede que ela seja anterior à data do empréstimo.
+
+Para disponibilizar essas informações, Emprestimo.paraView(LocalDate hoje) converte o empréstimo em EmprestimoView, identificando seu status como ATIVO, ATRASADO ou DEVOLVIDO.
+
+A consulta dos empréstimos atrasados é realizada por EmprestimosEmMemoria.listarAtrasados(LocalDate data), que percorre os usuários e seus empréstimos e retorna aqueles que atendem à condição de atraso.
+
+Alternativa rejeitada: Armazenar o status de atraso como um atributo independente e atualizá-lo manualmente. Como o atraso depende da data consultada, esse atributo poderia ficar desatualizado, principalmente quando o tempo passa sem que o empréstimo seja alterado.
+
+**Consequência:** O atraso é calculado com base na data prevista e na data consultada, sem necessidade de armazenar um estado adicional. O empréstimo somente é considerado atrasado quando a data consultada é posterior à data prevista. No próprio dia previsto, ainda não existe atraso.
 
 
 ### Justificativa
 Estas regras de negócio adicionais completam as regras obrigatórias do sistema. Elas são decisões autorais da equipe e visam melhorar o controle do acervo, assim como assegurar que as reservas serão organizadas, e criar critérios mais precisos para o uso dos serviços da biblioteca.
 
-### Decisões da Entrega 3: relatórios com Streams
+## Decisões da Entrega 3: relatórios com Streams
+
 Os quatro relatórios de leitura do RelatorioService (emprestimosPorCategoria, taxaDeOcupacaoDoAcervo, itensMaisEmprestados e usuariosComAtraso) foram implementados em RelatoriosNaoImplementados com Streams. Nenhum deles usa laço, então não há exceção a justificar. Cada decisão abaixo segue o formato: contexto, decisão, alternativa rejeitada e consequência.
 
-**1. Como os relatórios enxergam os dados**
+### **1. Como os relatórios enxergam os dados**
 
 **Contexto:** Antes da Entrega 3, RelatoriosEmMemoria não tinha referência a nada: era um esqueleto sem campos. Os relatórios precisam percorrer usuários, empréstimos, itens e exemplares. Além disso, BibliotecaInicial.carregar() substitui a instância de AcervoEmMemoria, então uma referência guardada diretamente ficaria apontando para um acervo velho.
 
@@ -71,7 +173,7 @@ Os quatro relatórios de leitura do RelatorioService (emprestimosPorCategoria, t
 **Consequência:** Os relatórios ficam acoplados às classes do pacote inicial, o que é aceitável porque fazem parte da mesma implementação e o pacote contrato não foi tocado. Como o acervo vem do Supplier, o relatório sempre lê o estado atual, inclusive depois de carregar(). Os métodos só leem: nenhum chama emprestar, devolver, baixar ou qualquer setter.
 
 
-**2. emprestimosPorCategoria: Streams com groupingBy e counting**
+### **2. emprestimosPorCategoria: Streams com groupingBy e counting**
 
 **Contexto:** O relatório conta empréstimos (ativos e devolvidos) por categoria. Categorias que só diferem em maiúsculas ("Livro" e "livro") devem somar juntas, e categoria sem empréstimo não pode aparecer.
 
@@ -82,7 +184,7 @@ Os quatro relatórios de leitura do RelatorioService (emprestimosPorCategoria, t
 **Consequência:** A normalização usa toLowerCase(Locale.ROOT), para não depender do idioma da máquina. Itens cadastrados com categoria null (o acervo não valida esse campo) são ignorados em vez de derrubar o relatório com NullPointerException. Esse comportamento é uma escolha nossa, já que o enunciado não trata o caso.
 
 
-**3. taxaDeOcupacaoDoAcervo: Streams com filter e count**
+### **3. taxaDeOcupacaoDoAcervo: Streams com filter e count**
 
 **Contexto:** A taxa é a razão entre exemplares EMPRESTADO e exemplares em circulação, isto é, todos menos os INDISPONIVEL. Sem exemplares em circulação, o resultado é 0.0 (evita divisão por zero). Exemplares RESERVADO contam na circulação, mas não como emprestados.
 
@@ -93,7 +195,7 @@ Os quatro relatórios de leitura do RelatorioService (emprestimosPorCategoria, t
 **Consequência:** A lógica de "o que é circulação" fica em um único filter legível. O custo é percorrer a lista de circulação duas vezes, o que é irrelevante para o tamanho dos dados do sistema e mais claro do que um acumulador manual.
 
 
-**4. itensMaisEmprestados: Streams com groupingBy, sorted e limit**
+### **4. itensMaisEmprestados: Streams com groupingBy, sorted e limit**
 
 **Contexto:** O relatório devolve os n itens com mais empréstimos (ativos e devolvidos), do maior para o menor. Empate se resolve pelo título em ordem alfabética, ignorando maiúsculas. Itens sem empréstimo não aparecem. Havendo menos de n, devolve os que houver. n <= 0 é inválido.
 
@@ -104,7 +206,7 @@ Os quatro relatórios de leitura do RelatorioService (emprestimosPorCategoria, t
 **Consequência:** A visão (ItemView) é criada só para os itens que entram no resultado, no momento da consulta, então reflete exemplares e disponibilidade atuais. O critério final por código garante ordem determinística mesmo com dois títulos idênticos. Limitação conhecida: CASE_INSENSITIVE_ORDER compara caractere a caractere, então títulos acentuados podem ficar em posição diferente da que o Collator de listarItens() daria. O agrupamento por Item usa identidade de objeto, o que é correto porque o acervo mantém uma única instância de Item por código.
 
 
-**5. usuariosComAtraso: Streams com filter, anyMatch e sorted**
+### **5. usuariosComAtraso: Streams com filter, anyMatch e sorted**
 
 **Contexto:** O relatório lista usuários com pelo menos um empréstimo não devolvido cuja data prevista é anterior à data consultada. No próprio dia previsto ainda não há atraso, igual a listarAtrasados. Cada usuário aparece uma vez, em ordem de matrícula. data nula é inválida.
 
@@ -115,7 +217,7 @@ Os quatro relatórios de leitura do RelatorioService (emprestimosPorCategoria, t
 **Consequência:** O UsuarioView devolvido reflete o estado no momento da consulta. A ordenação é pela matrícula como String, conforme o enunciado ("em ordem de matrícula"). Se no futuro as matrículas deixarem de ter tamanho fixo, a ordem lexicográfica pode diferir da numérica.
 
 
-**6. Validação antes de qualquer leitura**
+### **6. Validação antes de qualquer leitura**
 
 **Contexto:** O enunciado manda que argumentos inválidos (n <= 0 em itensMaisEmprestados e data nula em usuariosComAtraso) resultem em DadosInvalidosException, antes de qualquer alteração de estado.
 
@@ -126,7 +228,7 @@ Os quatro relatórios de leitura do RelatorioService (emprestimosPorCategoria, t
 **Consequência:** O comportamento nos casos inválidos é o mesmo em todos os relatórios e aparece em um lugar fácil de testar.
 
 
-**7. importarItensEmLote permanece sem implementação**
+### **7. importarItensEmLote permanece sem implementação**
 
 **Contexto:** O método está marcado como [E3] no contrato, mas a Entrega 3 não o cobra, e o contrato é congelado, então ele não pode ser removido.
 
