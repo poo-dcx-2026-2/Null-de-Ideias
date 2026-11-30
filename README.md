@@ -18,14 +18,52 @@ O sistema implementa, em memória, o contrato definido no pacote contrato para u
 Requisitos: JDK 21 e Maven (no IntelliJ IDEA basta abrir a pasta do projeto).
 
 mvn -B verify      # compila, roda os testes e empacota
+
 mvn -B test        # só os testes
 
-Resultado esperado:
+O resultado esperado termina com Failures: 0, Errors: 0 e BUILD SUCCESS. O total de testes aparece no resumo do Maven. A integração contínua (.github/workflows/build.yml) roda mvn -B verify a cada push e a cada pull request.
 
-Tests run: 19 , Failures: 0, Errors: 0, Skipped: 0
-BUILD SUCCESS
+Para rodar só a suíte dos relatórios:
+
+mvn -B test -Dtest=RelatorioTest
+
 ---
+## Como rodar o DemoRelatorios
+O DemoRelatorios é o programa de demonstração publicado com a atividade da Aula 1. Ele monta uma biblioteca pela Fabrica e imprime os quatro relatórios.
 
+**1.** Compile o projeto: mvn -B compile.
+
+**2.** No IntelliJ, abra a classe DemoRelatorios e clique em Run ao lado do método main. Pela linha de comando:
+
+java -cp target/classes <pacote.completo>.DemoRelatorios
+
+(troque <pacote.completo> pelo pacote em que o arquivo foi colocado no repositório).
+
+Para o demo ler ou gravar em outra pasta de dados, use -Dbiblioteca.dados=<pasta>.
+
+## Onde ficam os dados
+
+* A persistência é feita por Biblioteca.salvar() e Biblioteca.carregar(), que usam a classe ArquivoDeItens.
+* O arquivo é itens.txt, dentro da pasta de dados. Cada linha tem os campos codigo;titulo;autoria;categoria;ano, em UTF-8.
+* A pasta de dados é dados/, relativa ao diretório em que o programa é executado. Ela pode ser trocada com a propriedade de sistema biblioteca.dados (por exemplo, -Dbiblioteca.dados=/tmp/dados).
+* Se itens.txt não existir, carregar() devolve um acervo vazio. salvar() cria a pasta se necessário.
+* dados/itens-exemplo.csv é só um arquivo de exemplo e não é lido automaticamente pelo sistema (o formato e o nome são outros). Não o sobrescrevam.
+* Só os itens são gravados. Ver as limitações conhecidas.
+
+---
+## Relatórios (Entrega 3)
+
+Os quatro relatórios de leitura do RelatorioService estão em RelatoriosEmMemoria, implementados com Streams, sem laços e sem efeitos colaterais. Eles só leem o estado: nenhum altera item, exemplar, usuário ou empréstimo.
+
+ | Método                    | 	O que devolve                                                                                                                                                            |
+ |---------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| emprestimosPorCategoria() | 	Mapa da categoria (em minúsculas) para a quantidade de empréstimos, ativos e devolvidos. "Livro" e "livro" somam juntas; categoria sem empréstimo não aparece.           |
+| taxaDeOcupacaoDoAcervo()  | 	Exemplares EMPRESTADO divididos pelos exemplares em circulação (todos menos os INDISPONIVEL). Sem exemplares em circulação, 0.0.                                         |
+ | itensMaisEmprestados(n)   | 	Os n itens com mais empréstimos, do maior para o menor; empate pelo título, ignorando maiúsculas. n <= 0 lança DadosInvalidosException.                                  |
+ | usuariosComAtraso(data)   | 	Usuários com ao menos um empréstimo não devolvido cuja data prevista é anterior a data, cada um uma vez, em ordem de matrícula. data nula lança DadosInvalidosException. |
+
+importarItensEmLote continua lançando UnsupportedOperationException: está no contrato, mas não faz parte desta entrega. As escolhas de projeto de cada relatório estão em docs/decisoes.md
+___
 ## Mapa do projeto
 
 ```
@@ -85,15 +123,17 @@ DECLARACAO-DE-USO-DE-IA.md   ← declaração de uso de ferramentas de IA
 
 ## Decisões de modelagem e justificativa das coleções
 
-A identidade de cada entidade é definida na construção e não muda depois: `Item.codigo`, `Exemplar.tombo` e `Usuario.matricula` são campos `final`, sem setter. Assim, uma chave que já está guardada em um `Map` não pode ser trocada por fora. O nome do usuário pode mudar (para permitir nome social), e o estado de ativo e a contagem de empréstimos só mudam por métodos próprios (`setAtivo`, `incrementEmprestimosAtivos`, `decrementEmprestimosAtivos`).
+A identidade de cada entidade é definida na construção e não muda depois: Item.codigo, Exemplar.tombo e Usuario.matricula são campos final, sem setter. Assim, uma chave que já está guardada em um Map não pode ser trocada por fora. O nome do usuário pode mudar (para permitir nome social), e o estado de ativo só muda por método próprio (setAtivo). A quantidade de empréstimos ativos de um usuário é calculada a partir da lista de empréstimos (emprestimosAtivos()), em vez de ser um contador separado.
 
-| Estrutura                              | Onde | Uso | Justificativa |
-|----------------------------------------|---|---|---|
-| `Map<String, Item>` (`HashMap`)  | `AcervoEmMemoria` | Itens do acervo, com o código como chave | `buscarItem` e a checagem de código repetido precisam achar o item pelo código sem percorrer a lista inteira. O `HashMap` mantém a ordem de cadastro; a ordenação por título é feita em `listarItens`. |
-| `Map<String, Exemplar>` (`HashMap`)       | `Item` | Exemplares que pertencem a um item, com o tombo como chave | Continua representando a composição item–exemplar: o exemplar só existe ligado a um item. Com o mapa, buscarExemplar e exemplarComTombo (usados por baixarExemplar, emprestar, devolver e pela checagem de tombo repetido) acham o exemplar pelo tombo sem percorrer uma lista. O HashMap não guarda a ordem de cadastro, então a ordem vem da ordenação por tombo feita em listarExemplares. |
-| `Map<String, Usuario>` (`LinkedHashMap`) | `UsuariosEmMemoria` | Usuários, com a matrícula como chave | Buscar por matrícula e checar matrícula repetida são operações diretas. Elimina as duas listas paralelas que existiam (matrículas e nomes) e mantém matrícula e nome no mesmo objeto. |
+| Estrutura                          | Onde                | Uso                                                                                                                                                                                               | Justificativa                                                                                                                                                                                                                                                                                                                                                                                 |
+|------------------------------------|---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `Map<String, Item>` (`HashMap`)    | `AcervoEmMemoria`   | Itens do acervo, com o código como chave                                                                                                                                                          | `buscarItem` e a checagem de código repetido precisam achar o item pelo código sem percorrer a lista inteira. O `HashMap` mantém a ordem de cadastro; a ordenação por título é feita em `listarItens`.                                                                                                                                                                                        |
+| `Map<String, Exemplar>` (`HashMap`) | `Item`              | Exemplares que pertencem a um item, com o tombo como chave                                                                                                                                        | Continua representando a composição item–exemplar: o exemplar só existe ligado a um item. Com o mapa, buscarExemplar e exemplarComTombo (usados por baixarExemplar, emprestar, devolver e pela checagem de tombo repetido) acham o exemplar pelo tombo sem percorrer uma lista. O HashMap não guarda a ordem de cadastro, então a ordem vem da ordenação por tombo feita em listarExemplares. |
+| `Map<String, Usuario>` (`LinkedHashMap`) | `UsuariosEmMemoria` | Usuários, com a matrícula como chave                                                                                                                                                              | Buscar por matrícula e checar matrícula repetida são operações diretas. Elimina as duas listas paralelas que existiam (matrículas e nomes) e mantém matrícula e nome no mesmo objeto.                                                                                                                                                                                                         |
+| `List<Emprestimo>` (`ArrayList`)       | 	Usuario	           | Histórico de empréstimos do usuário, ativos e devolvidos	| Os empréstimos têm ordem de criação e são sempre percorridos por completo (limite, atraso, devolução). Os relatórios partem dessa lista.                                                                                                                                                                                                                                                      |
+|`List<Reserva>` (`ArrayList`)| 	Item	              | Fila de espera do item	 | A política é FIFO e a posição na fila depende da ordem da lista. |
 
-Nenhuma coleção interna é devolvida a quem chama. Item.getExemplares() devolve uma cópia imutável (List.copyOf), e as consultas dos serviços devolvem ItemView, ExemplarView e UsuarioView (tipos do contrato), e não as entidades. Assim, o estado do domínio não vaza e só muda pelas operações que aplicam as regras.
+Nenhuma coleção interna é devolvida a quem chama. Item.getExemplares() devolve uma cópia imutável (List.copyOf), Usuario.getEmprestimos() e getReservas() devolvem listas não modificáveis, e as consultas dos serviços devolvem ItemView, ExemplarView, UsuarioView e as demais views do contrato, e não as entidades. Assim, o estado do domínio não vaza e só muda pelas operações que aplicam as regras.
 
 ---
 
@@ -135,12 +175,18 @@ Métodos ainda não implementados lançam `UnsupportedOperationException` com a 
 
 ---
 
-## Um aviso honesto
+## Limitações conhecidas
 
-O código do pacote `inicial` **tem problemas**. Alguns são de design e você vai reconhecê-los conforme a disciplina avançar. Pelo menos um é um defeito de comportamento que os testes atuais **não** pegam: o sistema faz a coisa errada em uma situação que ninguém testou ainda.
-
-Isso é proposital. Encontrar esse tipo de defeito — reproduzir, escrever o teste que falha, corrigir, ver o teste passar — é uma das competências avaliadas. Não confie em suíte verde como prova de correção.
-
+* A persistência só guarda os itens. salvar() grava código, título, autoria, categoria e ano. Exemplares (e seus status), usuários, empréstimos, reservas e os contadores de identificadores não são gravados, e carregar() não os recupera.
+* carregar() substitui o acervo. O novo acervo vem só com os itens do arquivo, sem exemplares, enquanto os empréstimos continuam nos usuários, que apontam para os itens e exemplares antigos. Depois de um carregar() numa biblioteca que já tinha empréstimos, os relatórios podem ficar inconsistentes entre si (por exemplo, taxaDeOcupacaoDoAcervo lê o acervo novo, e os relatórios de empréstimos leem os empréstimos antigos). O uso previsto é carregar em uma biblioteca recém-criada.
+* Formato do arquivo sem escape. Como o separador é ;, um título, uma autoria ou uma categoria que contenha ; corrompe a linha.
+* importarItensEmLote não está implementado e lança UnsupportedOperationException.
+* Identificadores reiniciam. Os ids de empréstimo (E1, E2...) e de reserva (R1...) voltam a zero a cada execução, porque não são persistidos.
+* Sem concorrência. As coleções são HashMap e ArrayList comuns, sem sincronização. O sistema não é seguro para uso por várias threads.
+* Validação incompleta no cadastro. cadastrarItem valida código e título, mas não a categoria, a autoria nem o ano. Os relatórios ignoram itens com categoria null em emprestimosPorCategoria.
+* Desempate dos relatórios sem acentuação. itensMaisEmprestados desempata com String.CASE_INSENSITIVE_ORDER, que ignora maiúsculas mas não aplica regras de acentuação; títulos acentuados podem ficar em posição diferente da de listarItens(), que usa Collator. A ordem por matrícula em usuariosComAtraso é lexicográfica.
+* Interface de uso mínima. A TelaDeConsulta só lista itens por categoria, no console.
+* Documentação do modelo. docs/modelo.png é uma imagem gerada do modelo.puml; deve ser regenerada sempre que o .puml mudar.
 ---
 
 ## Extensão autoral
