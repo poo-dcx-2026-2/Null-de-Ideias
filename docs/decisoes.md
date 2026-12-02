@@ -5,7 +5,7 @@ Além das regras de negócio obrigatórias da Entrega 2, o sistema que gerencia 
 
 ## Regras autorais:
 
-### Classificação Indicativa
+### **Classificação Indicativa**
 
 **Contexto:** Cada filme possui uma classificação indicativa que determina a idade mínima recomendada para assisti-lo. O sistema precisa verificar se a idade do usuário permite o empréstimo do filme. Essa verificação também é necessária nas reservas, pois não faria sentido permitir que um usuário reservasse um filme cuja classificação não corresponde à sua idade.
 
@@ -21,12 +21,12 @@ Exemplar.podeSerEmprestadoA(Usuario usuario, LocalDate data): verifica se a idad
 
 Item.poderSerReservado(Usuario usuario, LocalDate dataReserva): verifica se o usuário atende à classificação indicativa antes de realizar uma reserva.
 
-Alternativa rejeitada: Armazenar a classificação indicativa diretamente no exemplar. Isso faria com que cópias do mesmo filme pudessem apresentar classificações diferentes, embora pertençam ao mesmo item. Também seria possível colocar toda a verificação diretamente em EmprestimosEmMemoria, mas isso concentraria no serviço uma regra que depende de informações pertencentes ao item e ao usuário.
+**Alternativa rejeitada:** Armazenar a classificação indicativa diretamente no exemplar. Isso faria com que cópias do mesmo filme pudessem apresentar classificações diferentes, embora pertençam ao mesmo item. Também seria possível colocar toda a verificação diretamente em EmprestimosEmMemoria, mas isso concentraria no serviço uma regra que depende de informações pertencentes ao item e ao usuário.
 
 **Consequência:** A classificação fica associada ao filme, e não às suas cópias físicas. A verificação pode ser reutilizada tanto no empréstimo quanto na reserva. Uma observação da implementação atual é que o construtor de Item não recebe a classificação indicativa; ela é definida separadamente pelo método setClassificacaoIndicativa().
 
 
-### Penalidade por Atraso (Suspensão)
+### **Penalidade por Atraso (Suspensão)**
 
 **Contexto:** Os empréstimos possuem prazo de devolução de 14 dias, definido pela constante EmprestimoService.PRAZO_EM_DIAS. Quando o usuário devolve um exemplar depois da data prevista, precisa receber uma penalidade proporcional ao atraso. Também é necessário impedir novos empréstimos durante o período de suspensão.
 
@@ -44,12 +44,12 @@ devolver(String tombo, LocalDate data): calcula o atraso e aplica a suspensão q
 
 emprestar(String id, Exemplar exemplar, LocalDate data): verifica se o usuário está suspenso antes de permitir um novo empréstimo.
 
-Alternativa rejeitada: Utilizar o atributo ativo para representar também a suspensão. Esse atributo já representa a situação cadastral do usuário, ou seja, se ele está ativo ou inativo. Misturar os dois estados poderia provocar confusão entre um usuário desativado e um usuário temporariamente suspenso.
+**Alternativa rejeitada:** Utilizar o atributo ativo para representar também a suspensão. Esse atributo já representa a situação cadastral do usuário, ou seja, se ele está ativo ou inativo. Misturar os dois estados poderia provocar confusão entre um usuário desativado e um usuário temporariamente suspenso.
 
 **Consequência:** O estado cadastral e a penalidade ficam separados. O usuário pode continuar cadastrado e ativo, mas temporariamente impedido de emprestar. A suspensão é calculada utilizando a data informada na devolução, permitindo que as operações sejam verificadas com datas explícitas, sem depender diretamente da data atual da máquina.
 
 
-### Lista de Espera e Reserva de Filmes
+### **Lista de Espera e Reserva de Filmes**
 
 **Contexto:** Quando todos os exemplares de um filme estão emprestados, outros usuários podem ter interesse em adquiri-lo por empréstimo. Para evitar que os usuários disputem o mesmo exemplar quando ele for devolvido, é necessário organizar uma fila de espera. A ordem de atendimento deve respeitar FIFO (First In, First Out), garantindo que o primeiro usuário a reservar seja o primeiro a receber o exemplar.
 
@@ -87,11 +87,11 @@ No momento do empréstimo, EmprestimosEmMemoria.emprestar(String tombo, String m
 
 A autorização do empréstimo é verificada por Exemplar.podeSerEmprestadoA(Usuario usuario, LocalDate data), que permite utilizar um exemplar reservado somente ao primeiro usuário da fila.
 
-Alternativa rejeitada: Permitir que qualquer usuário empreste o exemplar assim que ele for devolvido, independentemente da existência de reservas. Outra alternativa rejeitada seria manter a fila somente no serviço de empréstimos, deixando a classe Item sem conhecimento das reservas associadas a ela.
+**Alternativa rejeitada:** Permitir que qualquer usuário empreste o exemplar assim que ele for devolvido, independentemente da existência de reservas. Outra alternativa rejeitada seria manter a fila somente no serviço de empréstimos, deixando a classe Item sem conhecimento das reservas associadas a ela.
 
 **Consequência:** A ordem de atendimento fica centralizada no item, evitando que um usuário passe à frente de outro. A remoção de uma reserva atualiza as posições dos demais usuários. Quando o exemplar é devolvido, ele pode ficar reservado para o próximo usuário da fila, respeitando a política FIFO.
 
-### Controle de Filmes e Exemplares Indisponíveis
+### **Controle de Filmes e Exemplares Indisponíveis**
 
 **Contexto:** Um filme pode possuir vários exemplares, e cada exemplar possui um tombo e um status individual. Quando uma cópia é perdida, danificada ou retirada do acervo, ela não deve continuar disponível para empréstimos. Entretanto, a retirada de uma cópia não deve excluir o filme do catálogo, pois outras cópias podem continuar existindo ou o registro pode ser mantido para consulta.
 
@@ -115,13 +115,13 @@ A operação pública de baixa é coordenada por AcervoEmMemoria.baixarExemplar(
 
 A classe Item mantém os exemplares associados ao filme e disponibiliza os métodos exemplares() e exemplaresDisponiveis(), permitindo consultar a quantidade total e a quantidade de exemplares disponíveis.
 
-Alternativa rejeitada: Excluir o filme do acervo quando um exemplar é baixado ou excluir diretamente o exemplar da coleção. Isso faria com que o sistema perdesse o registro da cópia retirada e poderia remover informações do filme mesmo quando ainda existissem outros exemplares.
+**Alternativa rejeitada:** Excluir o filme do acervo quando um exemplar é baixado ou excluir diretamente o exemplar da coleção. Isso faria com que o sistema perdesse o registro da cópia retirada e poderia remover informações do filme mesmo quando ainda existissem outros exemplares.
 
 **Consequência:** A baixa altera somente o status do exemplar. O item permanece cadastrado no acervo, e sua quantidade de exemplares disponíveis é atualizada conforme o estado das cópias. Dessa forma, é possível consultar o filme mesmo quando não há exemplares disponíveis para empréstimo.
 
 ## Regras do contrato :
 
-### Limite de Empréstimos por Usuário
+### **Limite de Empréstimos por Usuário**
 
 Contexto: O sistema precisa impedir que um usuário mantenha uma quantidade ilimitada de empréstimos ativos. O contrato estabelece o limite de três empréstimos por usuário. Para isso, é necessário contabilizar apenas os empréstimos que ainda não foram devolvidos.
 
@@ -133,11 +133,11 @@ Antes de criar um novo empréstimo, Usuario.emprestar(String id, Exemplar exempl
 
 A operação é iniciada pelo método EmprestimosEmMemoria.emprestar(String tombo, String matricula, LocalDate data), que localiza o usuário e o exemplar e delega a criação do empréstimo à classe Usuario.
 
-Alternativa rejeitada: Armazenar um contador independente de empréstimos ativos no usuário e atualizá-lo manualmente a cada empréstimo e devolução. Essa alternativa exigiria manter dois estados sincronizados: a lista de empréstimos e o contador. Uma falha em alguma operação poderia produzir uma quantidade incorreta.
+**Alternativa rejeitada:** Armazenar um contador independente de empréstimos ativos no usuário e atualizá-lo manualmente a cada empréstimo e devolução. Essa alternativa exigiria manter dois estados sincronizados: a lista de empréstimos e o contador. Uma falha em alguma operação poderia produzir uma quantidade incorreta.
 
-Consequência: A quantidade de empréstimos ativos é calculada a partir dos próprios empréstimos registrados. Isso evita manter um contador duplicado e garante que empréstimos devolvidos não sejam considerados no limite.
+**Consequência:** A quantidade de empréstimos ativos é calculada a partir dos próprios empréstimos registrados. Isso evita manter um contador duplicado e garante que empréstimos devolvidos não sejam considerados no limite.
 
-### Prazo de Devolução e Controle de Atrasos
+### **Prazo de Devolução e Controle de Atrasos**
 **Contexto:** Todo empréstimo possui uma data de realização e uma data prevista de devolução. O sistema precisa calcular essa data automaticamente e identificar empréstimos que ultrapassaram o prazo. Também é importante diferenciar empréstimos ativos, devolvidos e atrasados.
 
 **Decisão:** A constante EmprestimoService.PRAZO_EM_DIAS = 14 define o prazo de devolução.
@@ -150,7 +150,7 @@ Para disponibilizar essas informações, Emprestimo.paraView(LocalDate hoje) con
 
 A consulta dos empréstimos atrasados é realizada por EmprestimosEmMemoria.listarAtrasados(LocalDate data), que percorre os usuários e seus empréstimos e retorna aqueles que atendem à condição de atraso.
 
-Alternativa rejeitada: Armazenar o status de atraso como um atributo independente e atualizá-lo manualmente. Como o atraso depende da data consultada, esse atributo poderia ficar desatualizado, principalmente quando o tempo passa sem que o empréstimo seja alterado.
+**Alternativa rejeitada:** Armazenar o status de atraso como um atributo independente e atualizá-lo manualmente. Como o atraso depende da data consultada, esse atributo poderia ficar desatualizado, principalmente quando o tempo passa sem que o empréstimo seja alterado.
 
 **Consequência:** O atraso é calculado com base na data prevista e na data consultada, sem necessidade de armazenar um estado adicional. O empréstimo somente é considerado atrasado quando a data consultada é posterior à data prevista. No próprio dia previsto, ainda não existe atraso.
 
