@@ -56,6 +56,10 @@ public class Emprestimo {
         this.dataDaDevolucao = data;
     }
 
+    void restaurarDevolucao(LocalDate data){
+        this.dataDaDevolucao = data;
+    }
+
     public EmprestimoView paraView(LocalDate hoje) {
         StatusEmprestimo status;
         if (!estaAtivo()) {
