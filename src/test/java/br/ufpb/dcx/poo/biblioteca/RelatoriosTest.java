@@ -4,13 +4,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
+import br.ufpb.dcx.poo.biblioteca.contrato.excecoes.PersistenciaException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -426,6 +431,40 @@ class RelatoriosTest {
                 .findFirst()
                 .orElseThrow()
                 .status();
+    }
+
+    @Test
+    @DisplayName("importarItensEmLote cadastra os itens do CSV, ignora o cabeçalho e devolve a quantidade")
+    void importaItensDoCsv(@TempDir Path pasta) throws Exception {
+        Path csv = pasta.resolve("lote.csv");
+        Files.writeString(csv, "codigo;titulo;autoria;categoria;ano\nZ1;Titulo A;Autor A;livro;2001\n\nZ2;Titulo B;Autor B;revista;2002\n");
+        int antes = biblioteca.acervo().listarItens().size();
+
+        assertEquals(2, relatorios.importarItensEmLote(csv));
+        assertEquals(antes + 2, biblioteca.acervo().listarItens().size());
+        assertEquals("Titulo B", biblioteca.acervo().buscarItem("Z2").titulo());
+    }
+
+    @Test
+    @DisplayName("importarItensEmLote é tudo ou nada: uma linha inválida não cadastra nenhum item")
+    void importacaoComLinhaInvalidaNaoCadastraNada(@TempDir Path pasta) throws IOException {
+        Path csv = pasta.resolve("ruim.csv");
+        Files.writeString(csv, "Z1;Titulo A;Autor A;livro;2001\nZ2;Titulo B;Autor B;livro;abc\n");
+        int antes = biblioteca.acervo().listarItens().size();
+
+        assertThrows(PersistenciaException.class, () -> relatorios.importarItensEmLote(csv));
+        assertEquals(antes, biblioteca.acervo().listarItens().size());
+    }
+
+    @Test
+    @DisplayName("importarItensEmLote recusa código repetido e arquivo inexistente")
+    void importacaoRecusaDuplicadoEArquivoInexistente(@TempDir Path pasta) throws IOException {
+        Path csv = pasta.resolve("dup.csv");
+        Files.writeString(csv, "Z1;Titulo A;Autor A;livro;2001\nZ1;Outro;Autor B;livro;2002\n");
+
+        assertThrows(PersistenciaException.class, () -> relatorios.importarItensEmLote(csv));
+        assertThrows(PersistenciaException.class, () -> relatorios.importarItensEmLote(pasta.resolve("nao-existe.csv")));
+        assertThrows(DadosInvalidosException.class, () -> relatorios.importarItensEmLote(null));
     }
 
     private static List<String> titulos(List<ItemView> itens) {

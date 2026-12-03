@@ -25,22 +25,9 @@ O resultado esperado termina com Failures: 0, Errors: 0 e BUILD SUCCESS. O total
 
 Para rodar só a suíte dos relatórios:
 
-mvn -B test -Dtest=RelatorioTest
+mvn -B test -Dtest=RelatoriosTest
 
 ---
-## Como rodar o DemoRelatorios
-O DemoRelatorios é o programa de demonstração publicado com a atividade da Aula 1. Ele monta uma biblioteca pela Fabrica e imprime os quatro relatórios.
-
-**1.** Compile o projeto: mvn -B compile.
-
-**2.** No IntelliJ, abra a classe DemoRelatorios e clique em Run ao lado do método main. Pela linha de comando:
-
-java -cp target/classes <pacote.completo>.DemoRelatorios
-
-(troque <pacote.completo> pelo pacote em que o arquivo foi colocado no repositório).
-
-Para o demo ler ou gravar em outra pasta de dados, use -Dbiblioteca.dados=<pasta>.
-
 ## Onde ficam os dados
 
 * A persistência é feita por Biblioteca.salvar() e Biblioteca.carregar(), que usam a classe ArquivoDeItens.
@@ -62,7 +49,11 @@ Os quatro relatórios de leitura do RelatorioService estão em RelatoriosEmMemor
  | itensMaisEmprestados(n)   | 	Os n itens com mais empréstimos, do maior para o menor; empate pelo título, ignorando maiúsculas. n <= 0 lança DadosInvalidosException.                                  |
  | usuariosComAtraso(data)   | 	Usuários com ao menos um empréstimo não devolvido cuja data prevista é anterior a data, cada um uma vez, em ordem de matrícula. data nula lança DadosInvalidosException. |
 
-`RelatorioService.importarItensEmLote(Path arquivo)` cadastra no acervo os itens de um arquivo texto em UTF-8 e devolve quantos itens foram importados.
+`RelatorioService.importarItensEmLote(Path arquivo)` lê um CSV em UTF-8, cadastra os itens no acervo e devolve quantos foram importados.
+
+* **Formato:** `codigo;titulo;autoria;categoria;ano`, com cabeçalho opcional. Linhas em branco são ignoradas.
+* **Tudo ou nada:** o arquivo inteiro é validado antes de cadastrar qualquer item. Linha mal formada, ano inválido, código ou título vazio, ou código repetido (no arquivo ou no acervo) lança `PersistenciaException` com o número da linha, e nenhum item é cadastrado.
+* **Argumento nulo:** `arquivo` nulo lança `DadosInvalidosException`.
 ___
 ## Mapa do projeto
 
@@ -87,10 +78,11 @@ src/main/java/br/ufpb/dcx/poo/biblioteca/
 │   ├── Usuario.java                 matrícula, nome, ativo, empréstimos, reservas e suspensão por atraso
 │   ├── Emprestimo.java              empréstimo com identidade, datas e regra de atraso
 │   ├── Reserva.java                 reserva com identidade e posição na fila
+│   ├── ClassificacaoIndicativa.java enumeração da classificação indicativa dos filmes
 │   ├── AcervoEmMemoria.java         serviço do acervo
 │   ├── UsuariosEmMemoria.java       serviço de usuários
 │   ├── EmprestimosEmMemoria.java    serviço de empréstimos e reservas
-│   ├── RelatoriosNaoImplementados.java   esqueleto (Entrega 3)
+│   ├── RelatoriosEmMemoria.java     relatórios com Streams e importação em lote 
 │   └── BibliotecaInicial.java       implementa Biblioteca; une os serviços e chama a persistência
 │
 ├── persistencia/      ← toda a leitura e escrita de arquivo (o domínio não faz E/S)
@@ -111,6 +103,7 @@ src/test/java/br/ufpb/dcx/poo/biblioteca/   ← testes JUnit 5
 ├── UsuarioDominioTest.java          Usuario: emprestar/devolver, limite, inativo, equals
 ├── ReservaEFilaDominioTest.java     Reserva e fila: posições, cancelamento, exemplar reservado
 └── RegressaoDasRefatoracoesTest.java   identidade final, listas sem vazamento, bibliotecas independentes
+├── RelatoriosTest.java              relatórios e importação em lote
 
 dados/                ← itens-exemplo.csv (arquivo de exemplo, não sobrescrever)
 docs/                 ← modelo.puml, modelo.png, decisoes.md, devolutiva da Entrega 1
@@ -149,7 +142,7 @@ A identidade de cada entidade é definida na construção e não muda depois: It
 
 | Estrutura                          | Onde                | Uso                                                                                                                                                                                               | Justificativa                                                                                                                                                                                                                                                                                                                                                                                 |
 |------------------------------------|---------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `Map<String, Item>` (`HashMap`)    | `AcervoEmMemoria`   | Itens do acervo, com o código como chave                                                                                                                                                          | `buscarItem` e a checagem de código repetido precisam achar o item pelo código sem percorrer a lista inteira. O `HashMap` mantém a ordem de cadastro; a ordenação por título é feita em `listarItens`.                                                                                                                                                                                        |
+| `Map<String, Item>` (`HashMap`)    | `AcervoEmMemoria`   | Itens do acervo, com o código como chave                                                                                                                                                          | `buscarItem` e a checagem de código repetido precisam achar o item pelo código sem percorrer a lista inteira. O `HashMap` não guarda a ordem de cadastro; a ordenação por título é feita em `listarItens`.                                                                                                                                                                                        |
 | `Map<String, Exemplar>` (`HashMap`) | `Item`              | Exemplares que pertencem a um item, com o tombo como chave                                                                                                                                        | Continua representando a composição item–exemplar: o exemplar só existe ligado a um item. Com o mapa, buscarExemplar e exemplarComTombo (usados por baixarExemplar, emprestar, devolver e pela checagem de tombo repetido) acham o exemplar pelo tombo sem percorrer uma lista. O HashMap não guarda a ordem de cadastro, então a ordem vem da ordenação por tombo feita em listarExemplares. |
 | `Map<String, Usuario>` (`LinkedHashMap`) | `UsuariosEmMemoria` | Usuários, com a matrícula como chave                                                                                                                                                              | Buscar por matrícula e checar matrícula repetida são operações diretas. Elimina as duas listas paralelas que existiam (matrículas e nomes) e mantém matrícula e nome no mesmo objeto.                                                                                                                                                                                                         |
 | `List<Emprestimo>` (`ArrayList`)       | 	Usuario	           | Histórico de empréstimos do usuário, ativos e devolvidos	| Os empréstimos têm ordem de criação e são sempre percorridos por completo (limite, atraso, devolução). Os relatórios partem dessa lista.                                                                                                                                                                                                                                                      |
@@ -202,8 +195,7 @@ Métodos ainda não implementados lançam `UnsupportedOperationException` com a 
 * A persistência só guarda os itens. salvar() grava código, título, autoria, categoria e ano. Exemplares (e seus status), usuários, empréstimos, reservas e os contadores de identificadores não são gravados, e carregar() não os recupera.
 * carregar() substitui o acervo. O novo acervo vem só com os itens do arquivo, sem exemplares, enquanto os empréstimos continuam nos usuários, que apontam para os itens e exemplares antigos. Depois de um carregar() numa biblioteca que já tinha empréstimos, os relatórios podem ficar inconsistentes entre si (por exemplo, taxaDeOcupacaoDoAcervo lê o acervo novo, e os relatórios de empréstimos leem os empréstimos antigos). O uso previsto é carregar em uma biblioteca recém-criada.
 * Formato do arquivo sem escape. Como o separador é ;, um título, uma autoria ou uma categoria que contenha ; corrompe a linha.
-* importarItensEmLote não está implementado e lança UnsupportedOperationException.
-* Identificadores reiniciam. Os ids de empréstimo (E1, E2...) e de reserva (R1...) voltam a zero a cada execução, porque não são persistidos.
+* `importarItensEmLote` não trata escape: um `;` dentro de um campo corrompe a linha. Ele só cadastra itens, sem exemplares. Identificadores reiniciam. Os ids de empréstimo (E1, E2...) e de reserva (R1...) voltam a zero a cada execução, porque não são persistidos.
 * Sem concorrência. As coleções são HashMap e ArrayList comuns, sem sincronização. O sistema não é seguro para uso por várias threads.
 * Validação incompleta no cadastro. cadastrarItem valida código e título, mas não a categoria, a autoria nem o ano. Os relatórios ignoram itens com categoria null em emprestimosPorCategoria.
 * Desempate dos relatórios sem acentuação. itensMaisEmprestados desempata com String.CASE_INSENSITIVE_ORDER, que ignora maiúsculas mas não aplica regras de acentuação; títulos acentuados podem ficar em posição diferente da de listarItens(), que usa Collator. A ordem por matrícula em usuariosComAtraso é lexicográfica.
