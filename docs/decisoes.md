@@ -126,12 +126,12 @@ Os quatro relatórios de leitura do RelatorioService (emprestimosPorCategoria, t
 **Consequência:** O comportamento nos casos inválidos é o mesmo em todos os relatórios e aparece em um lugar fácil de testar.
 
 
-**7. importarItensEmLote permanece sem implementação**
+### **7. importarItensEmLote é tudo ou nada**
 
-**Contexto:** O método está marcado como [E3] no contrato, mas a Entrega 3 não o cobra, e o contrato é congelado, então ele não pode ser removido.
+**Contexto:** O método está no contrato congelado e devolve um `int`. O contrato não diz o que fazer com linhas inválidas ou códigos repetidos.
 
-**Decisão:** Continua lançando UnsupportedOperationException, com a mensagem original.
+**Decisão:** O arquivo é lido por `ArquivoDeItens.lerLote` (mesmo formato do `itens.txt`, aceitando cabeçalho e linhas em branco) e o lote inteiro é validado antes de cadastrar o primeiro item. Linha mal formada, ano inválido, código ou título vazio e código repetido (no arquivo ou no acervo) lançam `PersistenciaException`. Só depois de validar, os itens são cadastrados e a quantidade é devolvida. `arquivo` nulo lança `DadosInvalidosException`.
 
-**Alternativa rejeitada:** Implementar uma versão parcial. Seria trabalho fora do escopo da entrega e sem testes.
+**Alternativa rejeitada:** Pular as linhas ruins e devolver só quantas deram certo. O `int` devolvido não diz quais foram recusadas, então o erro passaria em silêncio. Cadastrar linha a linha e parar no primeiro erro também foi descartado, porque deixaria o acervo com metade do lote.
 
-**Consequência:** Registrado como limitação conhecida para o README.
+**Consequência:** Se não houve exceção, todos os itens do arquivo entraram. Para reimportar é preciso remover os códigos já cadastrados.

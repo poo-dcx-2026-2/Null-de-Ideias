@@ -62,7 +62,7 @@ Os quatro relatórios de leitura do RelatorioService estão em RelatoriosEmMemor
  | itensMaisEmprestados(n)   | 	Os n itens com mais empréstimos, do maior para o menor; empate pelo título, ignorando maiúsculas. n <= 0 lança DadosInvalidosException.                                  |
  | usuariosComAtraso(data)   | 	Usuários com ao menos um empréstimo não devolvido cuja data prevista é anterior a data, cada um uma vez, em ordem de matrícula. data nula lança DadosInvalidosException. |
 
-importarItensEmLote continua lançando UnsupportedOperationException: está no contrato, mas não faz parte desta entrega. As escolhas de projeto de cada relatório estão em docs/decisoes.md
+`RelatorioService.importarItensEmLote(Path arquivo)` cadastra no acervo os itens de um arquivo texto em UTF-8 e devolve quantos itens foram importados.
 ___
 ## Mapa do projeto
 
