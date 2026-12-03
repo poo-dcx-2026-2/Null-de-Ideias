@@ -47,8 +47,8 @@ Ao entregar, a equipe declara que:
 
 Assinaturas (nome e data):
 
-Andrêciele Ferreira da Cruz  02/12
+Andrêciele Ferreira da Cruz  03/12
 
-Ellen Cristine Da Silva  02/12
+Ellen Cristine Da Silva  03/12
 
-Mylena Paulino De Lima  02/12 
+Mylena Paulino De Lima  03/12 
