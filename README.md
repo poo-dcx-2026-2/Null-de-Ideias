@@ -28,6 +28,20 @@ Para rodar só a suíte dos relatórios:
 mvn -B test -Dtest=RelatoriosTest
 
 ---
+## Como rodar o DemoRelatorios
+O DemoRelatorios é o programa de demonstração publicado com a atividade da Aula 1. Ele monta uma biblioteca pela Fabrica e imprime os quatro relatórios.
+
+**1.** Compile o projeto: mvn -B compile.
+
+**2.** No IntelliJ, abra a classe DemoRelatorios e clique em Run ao lado do método main. Pela linha de comando:
+
+java -cp target/classes <pacote.completo>.DemoRelatorios
+
+(troque <pacote.completo> pelo pacote em que o arquivo foi colocado no repositório).
+
+Para o demo ler ou gravar em outra pasta de dados, use -Dbiblioteca.dados=<pasta>.
+___
+
 ## Onde ficam os dados
 
 * A persistência é feita por Biblioteca.salvar() e Biblioteca.carregar(), que usam a classe ArquivoDeItens.
