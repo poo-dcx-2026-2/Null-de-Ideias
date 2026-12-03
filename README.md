@@ -121,6 +121,28 @@ DECLARACAO-DE-USO-DE-IA.md   ← declaração de uso de ferramentas de IA
 
 ---
 
+## Contrato Original vs. Extensões Autorais
+
+Para manter a compatibilidade com a suíte de avaliação e organizar a evolução do projeto, a arquitetura separa o **contrato congelado** da disciplina das **extensões autorais** implementadas pela equipe:
+
+### 1. Contrato Original (`br.ufpb.dcx.poo.biblioteca.contrato`)
+Pacote imutável que define as interfaces, exceções, enums e *records* obrigatórios do sistema:
+* **Acervo (`AcervoService`):** Cadastro de itens, adição e baixa de exemplares, consulta de disponibilidade e buscas por código, título, autoria e categoria.
+* **Usuários (`UsuarioService`):** Cadastro, busca por matrícula, listagem geral, desativação e reativação.
+* **Circulação (`EmprestimoService`):** Empréstimos, devoluções com cálculo de multa/suspensão, histórico do usuário, reservas em fila e cancelamento de reservas.
+* **Relatórios (`RelatorioService`):** Empréstimos por categoria, taxa de ocupação do acervo, itens mais emprestados e usuários com atraso.
+* **Persistência (`Biblioteca`):** Operações `salvar()` e `carregar()` expostas pela fachada principal.
+
+
+### 2. Extensões Autorais da Equipe (`inicial` e `persistencia`)
+Implementações internas e mecanismos complementares criados pela equipe para sustentar o contrato e atender às regras de negócio:
+* **Persistência em Arquivos Texto (`ArquivoDeBiblioteca`, `ArquivoDeItens` e `DiretorioDeDados`):** Serialização completa de itens, exemplares, usuários, empréstimos e reservas em arquivos separados por ponto e vírgula, com suporte a diretórios isolados para testes (`@TempDir`).
+* **Carregamento Atômico e Restauração de Sequências (`BibliotecaInicial`):** Validação integral dos registros e referências em memória temporária antes de atualizar o estado ativo, além da restauração dos contadores de IDs (`E1`, `R1`, etc.) para evitar colisões após recarga.
+* **Normalização e Ordenação Localizada (`AcervoEmMemoria` e `UsuariosEmMemoria`):** Buscas insensíveis a maiúsculas/minúsculas e ordenação alfabética adaptada ao português (`Collator` `pt-BR`).
+* **Controle Automático de Penalidades (`Usuario` e `EmprestimosEmMemoria`):** Aplicação automática de suspensão por atraso na devolução e bloqueio de desativação para usuários com empréstimos ou reservas ativas.
+
+---
+
 ## Decisões de modelagem e justificativa das coleções
 
 A identidade de cada entidade é definida na construção e não muda depois: Item.codigo, Exemplar.tombo e Usuario.matricula são campos final, sem setter. Assim, uma chave que já está guardada em um Map não pode ser trocada por fora. O nome do usuário pode mudar (para permitir nome social), e o estado de ativo só muda por método próprio (setAtivo). A quantidade de empréstimos ativos de um usuário é calculada a partir da lista de empréstimos (emprestimosAtivos()), em vez de ser um contador separado.
