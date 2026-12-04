@@ -134,6 +134,11 @@ public class Item {
         return novaReserva;
     }
 
+    void restaurarReserva(Reserva reserva, Usuario usuario){
+        this.reservas.add(reserva);
+        usuario.adicionarReserva(reserva);
+    }
+
     public List<Reserva> getReservas() {
         return Collections.unmodifiableList(reservas);
     }

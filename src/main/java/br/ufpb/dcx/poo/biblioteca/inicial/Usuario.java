@@ -175,4 +175,16 @@ public class Usuario {
         }
         return resultado;
     }
+
+    public LocalDate getDataFimSuspensao() {
+        return dataFimSuspensao;
+    }
+
+    void restaurarSuspensao(LocalDate dataFimSuspensao){
+        this.dataFimSuspensao = dataFimSuspensao;
+    }
+
+    void restaurarEmprestimo(Emprestimo emprestimo){
+        this.emprestimos.add(emprestimo);
+    }
 }

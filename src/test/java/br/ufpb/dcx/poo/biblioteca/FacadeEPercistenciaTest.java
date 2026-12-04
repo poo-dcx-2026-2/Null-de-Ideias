@@ -1,7 +1,9 @@
 package br.ufpb.dcx.poo.biblioteca;
 
 import br.ufpb.dcx.poo.biblioteca.contrato.Biblioteca;
+import br.ufpb.dcx.poo.biblioteca.contrato.ExemplarView;
 import br.ufpb.dcx.poo.biblioteca.contrato.ItemView;
+import br.ufpb.dcx.poo.biblioteca.contrato.StatusExemplar;
 import br.ufpb.dcx.poo.biblioteca.contrato.excecoes.BibliotecaException;
 import br.ufpb.dcx.poo.biblioteca.contrato.excecoes.PersistenciaException;
 import org.junit.jupiter.api.AfterEach;
@@ -12,10 +14,10 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.*;
 
 class FacadeEPercistenciaTest {
 
@@ -66,6 +68,69 @@ class FacadeEPercistenciaTest {
 
         assertThrows(PersistenciaException.class, biblioteca::carregar);
         assertEquals(1, biblioteca.acervo().listarItens().size());
+    }
+
+    @Test
+    void cicloCompletoSalvaERestauraTodasAsEntidadesSemColidirIds() throws BibliotecaException {
+        Biblioteca original = Fabrica.novaBiblioteca();
+        original.acervo().cadastrarItem("L1", "Clean Code", "Robert Martin", "Computacao", 2008);
+        original.acervo().adicionarExemplar("L1", "T1");
+        original.acervo().adicionarExemplar("L1", "T2");
+        original.acervo().adicionarExemplar("L1", "T3");
+        original.acervo().baixarExemplar("T3");
+
+        original.usuarios().cadastrarUsuario("U1", "Ana");
+        original.usuarios().cadastrarUsuario("U2", "Bruno");
+        original.usuarios().cadastrarUsuario("U3", "Carlos");
+        original.usuarios().desativarUsuario("U3");
+
+        LocalDate hoje = LocalDate.of(2026, 5, 10);
+        String idEmp1 = original.emprestimos().emprestar("T1", "U1", hoje);
+        original.emprestimos().devolver("T1", hoje.plusDays(2));
+        String idEmp2 = original.emprestimos().emprestar("T1", "U1", hoje.plusDays(3));
+        String idEmp3 = original.emprestimos().emprestar("T2", "U2", hoje.plusDays(3));
+        String idRes1 = original.emprestimos().reservar("L1", "U1", hoje.plusDays(4));
+
+        original.salvar();
+
+        Biblioteca recarregada = Fabrica.novaBiblioteca();
+        recarregada.carregar();
+
+        List<ExemplarView> exemplares = recarregada.acervo().listarExemplares("L1");
+        assertEquals(StatusExemplar.EMPRESTADO, exemplares.get(0).status());
+        assertEquals(StatusExemplar.EMPRESTADO, exemplares.get(1).status());
+        assertEquals(StatusExemplar.INDISPONIVEL, exemplares.get(2).status());
+
+        assertTrue(recarregada.usuarios().buscarUsuario("U1").ativo());
+        assertFalse(recarregada.usuarios().buscarUsuario("U3").ativo());
+
+        assertEquals(2, recarregada.emprestimos().listarEmprestimosDoUsuario("U1").size());
+        assertEquals(1, recarregada.emprestimos().listarReservas("L1").size());
+        assertEquals(idRes1, recarregada.emprestimos().listarReservas("L1").get(0).id());
+
+        recarregada.emprestimos().devolver("T2", hoje.plusDays(5));
+        String idEmpNovo = recarregada.emprestimos().emprestar("T2", "U1", hoje.plusDays(5));
+        String idResNova = recarregada.emprestimos().reservar("L1", "U2", hoje.plusDays(5));
+
+        assertNotEquals(idEmp1, idEmpNovo);
+        assertNotEquals(idEmp2, idEmpNovo);
+        assertNotEquals(idEmp3, idEmpNovo);
+        assertNotEquals(idRes1, idResNova);
+    }
+
+    @Test
+    void falhaAoCarregarEmprestimoComUsuarioInexistenteNaoAlteraEstadoAtual()
+            throws BibliotecaException, IOException {
+        Biblioteca biblioteca = Fabrica.novaBiblioteca();
+        biblioteca.acervo().cadastrarItem("L1", "Java Efetivo", "Joshua Bloch", "Computacao", 2018);
+        biblioteca.acervo().adicionarExemplar("L1", "T1");
+        biblioteca.salvar();
+
+        Files.writeString(pasta.resolve("emprestimos.txt"), "E1;U999;T1;2026-05-10;\n");
+
+        assertThrows(PersistenciaException.class, biblioteca::carregar);
+        assertEquals(1, biblioteca.acervo().listarItens().size());
+        assertEquals(1, biblioteca.acervo().listarExemplares("L1").size());
     }
 
 

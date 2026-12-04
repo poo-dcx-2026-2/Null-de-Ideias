@@ -65,6 +65,10 @@ public class Exemplar {
         this.status = StatusExemplar.RESERVADO;
     }
 
+    void restaurarStatus(StatusExemplar status){
+        this.status = status;
+    }
+
     public void baixar() throws OperacaoNaoPermitidaException {
         if (status == StatusExemplar.EMPRESTADO) {
             throw new OperacaoNaoPermitidaException(

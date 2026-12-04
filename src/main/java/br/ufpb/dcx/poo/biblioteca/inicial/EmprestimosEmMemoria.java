@@ -164,6 +164,11 @@ public class EmprestimosEmMemoria implements EmprestimoService {
         return "R" + contadorDeReservas;
     }
 
+    void restaurarContadores(int maiorIdEmprestimo, int maiorIdReserva){
+        this.contadorDeEmprestimos = maiorIdEmprestimo;
+        this.contadorDeReservas = maiorIdReserva;
+    }
+
     private static void exigirTextoPreenchido(String valor, String campo) {
         if (valor == null || valor.isBlank()) {
             throw new DadosInvalidosException("O campo " + campo + " é obrigatório.");
