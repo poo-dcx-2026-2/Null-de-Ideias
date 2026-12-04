@@ -101,20 +101,17 @@ public class BibliotecaInicial implements Biblioteca {
         EmprestimosEmMemoria novosEmprestimos = new EmprestimosEmMemoria(() -> novoAcervo, novosUsuarios);
 
         try {
-            // 1. Validar e reconstruir itens
             for (LinhaDeItem linha : dados.itens()) {
                 novoAcervo.cadastrarItem(
                         linha.codigo(), linha.titulo(), linha.autoria(), linha.categoria(), linha.ano());
             }
 
-            // 2. Validar e reconstruir exemplares com seu status exato
             for (LinhaExemplar linha : dados.exemplares()) {
                 novoAcervo.adicionarExemplar(linha.codigoItem(), linha.tombo());
                 Exemplar exemplar = novoAcervo.buscarExemplarOuFalhar(linha.tombo());
                 exemplar.restaurarStatus(linha.status());
             }
 
-            // 3. Validar e reconstruir usuários
             for (LinhaUsuario linha : dados.usuarios()) {
                 novosUsuarios.cadastrarUsuario(linha.matricula(), linha.nome());
                 Usuario usuario = novosUsuarios.buscarUsuarioOuFalhar(linha.matricula());
@@ -123,7 +120,6 @@ public class BibliotecaInicial implements Biblioteca {
                 usuario.restaurarSuspensao(linha.dataFimSuspensao());
             }
 
-            // 4. Validar e reconstruir histórico de empréstimos + maior ID
             int maiorIdEmprestimo = 0;
             Set<String> idsEmprestimos = new HashSet<>();
             for (LinhaEmprestimo linha : dados.emprestimos()) {
@@ -141,7 +137,6 @@ public class BibliotecaInicial implements Biblioteca {
                 maiorIdEmprestimo = Math.max(maiorIdEmprestimo, extrairNumeroId(linha.id(), "E"));
             }
 
-            // 5. Validar e reconstruir reservas na ordem da fila + maior ID
             int maiorIdReserva = 0;
             Set<String> idsReservas = new HashSet<>();
             List<LinhaReserva> reservasOrdenadas = new ArrayList<>(dados.reservas());
@@ -169,7 +164,6 @@ public class BibliotecaInicial implements Biblioteca {
             throw ex;
         }
 
-        // Substituição atômica somente após validar 100% dos registros
         this.acervo = novoAcervo;
         this.usuarios = novosUsuarios;
         this.emprestimos = novosEmprestimos;

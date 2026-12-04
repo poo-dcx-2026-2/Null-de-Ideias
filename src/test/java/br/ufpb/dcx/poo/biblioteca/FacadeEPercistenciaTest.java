@@ -96,22 +96,18 @@ class FacadeEPercistenciaTest {
         Biblioteca recarregada = Fabrica.novaBiblioteca();
         recarregada.carregar();
 
-        // Verifica status dos exemplares
         List<ExemplarView> exemplares = recarregada.acervo().listarExemplares("L1");
         assertEquals(StatusExemplar.EMPRESTADO, exemplares.get(0).status());
         assertEquals(StatusExemplar.EMPRESTADO, exemplares.get(1).status());
         assertEquals(StatusExemplar.INDISPONIVEL, exemplares.get(2).status());
 
-        // Verifica status dos usuários
         assertTrue(recarregada.usuarios().buscarUsuario("U1").ativo());
         assertFalse(recarregada.usuarios().buscarUsuario("U3").ativo());
 
-        // Verifica histórico de empréstimos e reservas
         assertEquals(2, recarregada.emprestimos().listarEmprestimosDoUsuario("U1").size());
         assertEquals(1, recarregada.emprestimos().listarReservas("L1").size());
         assertEquals(idRes1, recarregada.emprestimos().listarReservas("L1").get(0).id());
 
-        // Verifica que novos IDs gerados após carregar não colidem com os antigos
         recarregada.emprestimos().devolver("T2", hoje.plusDays(5));
         String idEmpNovo = recarregada.emprestimos().emprestar("T2", "U1", hoje.plusDays(5));
         String idResNova = recarregada.emprestimos().reservar("L1", "U2", hoje.plusDays(5));
@@ -130,7 +126,6 @@ class FacadeEPercistenciaTest {
         biblioteca.acervo().adicionarExemplar("L1", "T1");
         biblioteca.salvar();
 
-        // Corrompe emprestimos.txt referenciando usuário inexistente U999
         Files.writeString(pasta.resolve("emprestimos.txt"), "E1;U999;T1;2026-05-10;\n");
 
         assertThrows(PersistenciaException.class, biblioteca::carregar);
