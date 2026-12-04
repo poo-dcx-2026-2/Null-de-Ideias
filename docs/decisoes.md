@@ -158,9 +158,8 @@ A consulta dos empréstimos atrasados é realizada por EmprestimosEmMemoria.list
 ### Justificativa
 Estas regras de negócio adicionais completam as regras obrigatórias do sistema. Elas são decisões autorais da equipe e visam melhorar o controle do acervo, assim como assegurar que as reservas serão organizadas, e criar critérios mais precisos para o uso dos serviços da biblioteca.
 
-## Decisões da Entrega 3: relatórios com Streams
-
-Os quatro relatórios de leitura do RelatorioService (emprestimosPorCategoria, taxaDeOcupacaoDoAcervo, itensMaisEmprestados e usuariosComAtraso) foram implementados em RelatoriosNaoImplementados com Streams. Nenhum deles usa laço, então não há exceção a justificar. Cada decisão abaixo segue o formato: contexto, decisão, alternativa rejeitada e consequência.
+### Decisões da Entrega 3: relatórios com Streams
+Os quatro relatórios de leitura do RelatorioService (emprestimosPorCategoria, taxaDeOcupacaoDoAcervo, itensMaisEmprestados e usuariosComAtraso) foram implementados em RelatoriosEmMemoria com Streams. Nenhum deles usa laço, então não há exceção a justificar. Cada decisão abaixo segue o formato: contexto, decisão, alternativa rejeitada e consequência.
 
 ### **1. Como os relatórios enxergam os dados**
 
@@ -190,7 +189,7 @@ Os quatro relatórios de leitura do RelatorioService (emprestimosPorCategoria, t
 
 **Decisão:** Um primeiro pipeline (flatMap dos exemplares de cada item e filter que descarta INDISPONIVEL) produz a lista dos exemplares em circulação. Um segundo pipeline sobre essa lista conta os EMPRESTADO. A divisão acontece no return, com a guarda para lista vazia.
 
-**Alternativa rejeitada:** Um único laço com dois contadores (emprestados e emCirculacao) alterados dentro do corpo, ou um forEach somando em variável externa, que é o efeito colateral proibido pela §2.1. Também foi descartado repetir a travessia completa do acervo duas vezes: o primeiro pipeline é materializado uma vez e reaproveitado.
+**Alternativa rejeitada:** Um único laço com dois contadores (emprestados e emCirculacao) alterados dentro do corpo, ou um forEach somando em variável externa, que é efeito colateral e não é permitido nesta entrega. Também foi descartado repetir a travessia completa do acervo duas vezes: o primeiro pipeline é materializado uma vez e reaproveitado.
 
 **Consequência:** A lógica de "o que é circulação" fica em um único filter legível. O custo é percorrer a lista de circulação duas vezes, o que é irrelevante para o tamanho dos dados do sistema e mais claro do que um acumulador manual.
 
@@ -228,12 +227,12 @@ Os quatro relatórios de leitura do RelatorioService (emprestimosPorCategoria, t
 **Consequência:** O comportamento nos casos inválidos é o mesmo em todos os relatórios e aparece em um lugar fácil de testar.
 
 
-### **7. importarItensEmLote permanece sem implementação**
+**7. importarItensEmLote é tudo ou nada**
 
-**Contexto:** O método está marcado como [E3] no contrato, mas a Entrega 3 não o cobra, e o contrato é congelado, então ele não pode ser removido.
+**Contexto:** O método está no contrato congelado e devolve um `int`. O contrato não diz o que fazer com linhas inválidas ou códigos repetidos.
 
-**Decisão:** Continua lançando UnsupportedOperationException, com a mensagem original.
+**Decisão:** O arquivo é lido e validado dentro do próprio método, em duas fases. Na primeira, cada linha é conferida (cinco campos separados por `;`, código e título preenchidos, ano numérico, código sem repetição no arquivo nem no acervo) sem tocar no acervo. O cabeçalho (`codigo;titulo;...`) e as linhas em branco são ignorados. Na segunda fase, os itens são cadastrados com `cadastrarItem` e a quantidade é devolvida. Qualquer problema lança `PersistenciaException` com o número da linha. `arquivo` nulo lança `DadosInvalidosException`.
 
-**Alternativa rejeitada:** Implementar uma versão parcial. Seria trabalho fora do escopo da entrega e sem testes.
+**Alternativa rejeitada:** Pular as linhas ruins e devolver só quantas deram certo. O `int` devolvido não diz quais foram recusadas, então o erro passaria em silêncio. Cadastrar linha a linha e parar no primeiro erro também foi descartado, porque deixaria o acervo com metade do lote.
 
-**Consequência:** Registrado como limitação conhecida para o README.
+**Consequência:** Se não houve exceção, todos os itens do arquivo entraram. Reimportar um arquivo cujos códigos já estão no acervo é recusado. O formato não tem escape: um `;` dentro de um campo corrompe a linha.
