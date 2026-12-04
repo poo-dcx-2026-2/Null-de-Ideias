@@ -1,0 +1,438 @@
+@startuml
+
+skinparam classAttributeIconSize 0
+hide empty members
+
+title Diagrama de Classes - Sistema de Biblioteca
+
+
+' =========================================================
+' ENUMS
+' =========================================================
+
+enum StatusExemplar {
+    DISPONIVEL
+    EMPRESTADO
+    RESERVADO
+    INDISPONIVEL
+}
+
+enum StatusEmprestimo {
+    ATIVO
+    ATRASADO
+    DEVOLVIDO
+}
+
+enum ClassificacaoIndicativa {
+    LIVRE
+    SEIS
+    DEZ
+    DOZE
+    QUARTOZE
+    DEZESSEIS
+    DEZOITO
+    - idadeMinima : int
+    + getIdadeMinima() : int
+    + permiteIdade(idadeUsuario : int) : boolean
+}
+
+
+' =========================================================
+' CLASSES DE DOMÍNIO (pacote inicial)
+' =========================================================
+
+class Item {
+    - codigo : String {readOnly}
+    - titulo : String
+    - autoria : String
+    - categoria : String
+    - ano : int
+    - classificacaoIndicativa : ClassificacaoIndicativa
+    - exemplares : Map<String, Exemplar>
+    - reservas : List<Reserva>
+
+    + Item(codigo : String, titulo : String, autoria : String, categoria : String, ano : int)
+    + getCodigo() : String
+    + getTitulo() : String
+    + setTitulo(titulo : String) : void
+    + getAutoria() : String
+    + setAutoria(autoria : String) : void
+    + getCategoria() : String
+    + setCategoria(categoria : String) : void
+    + getAno() : int
+    + setAno(ano : int) : void
+    + getClassificacaoIndicativa() : ClassificacaoIndicativa
+    + setClassificacaoIndicativa(classificacao : ClassificacaoIndicativa) : void
+    + getExemplares() : List<Exemplar>
+    + exemplares() : int
+    + exemplaresDisponiveis() : int
+    + adicionarExemplar(exemplar : Exemplar) : void
+    + exemplarComTombo(tombo : String) : boolean
+    + buscarExemplar(tombo : String) : Exemplar
+    + tituloContem(trecho : String) : boolean
+    + temCategoria(categoria : String) : boolean
+    + poderSerReservado(usuario : Usuario, dataReserva : LocalDate) : boolean
+    + getReservas() : List<Reserva>
+    + tamanhoDaFila() : int
+    + listarReservas() : List<ReservaView>
+    + proximaDaFila() : Reserva
+    + cancelarReserva(usuario : Usuario) : void
+    + removerPrimeiraDaFila() : Reserva
+    ~ restaurarReserva(reserva : Reserva, usuario : Usuario) : void
+    + paraView() : ItemView
+}
+
+class Exemplar {
+    - tombo : String {readOnly}
+    - item : Item
+    - status : StatusExemplar
+
+    + Exemplar(tombo : String, item : Item)
+    + getTombo() : String
+    + getItem() : Item
+    + getStatus() : StatusExemplar
+    + isDisponivel() : boolean
+    + temTombo(tombo : String) : boolean
+    + podeSerEmprestadoA(usuario : Usuario, data : LocalDate) : boolean
+    + marcarComoEmprestado() : void
+    + marcarComoDisponivel() : void
+    + marcarComoReservado() : void
+    + baixar() : void
+    ~ restaurarStatus(status : StatusExemplar) : void
+    + paraView() : ExemplarView
+}
+
+class Usuario {
+    - matricula : String {readOnly}
+    - nome : String
+    - ativo : boolean
+    - dataFimSuspensao : LocalDate
+    - dataDeNascimento : LocalDate
+    - emprestimos : List<Emprestimo>
+    - reservas : List<Reserva>
+
+    + Usuario(matricula : String, nome : String)
+    + getMatricula() : String
+    + getNome() : String
+    + setNome(nome : String) : void
+    + isAtivo() : boolean
+    + setAtivo(ativo : boolean) : void
+    + getDataDeNascimento() : LocalDate
+    + setDataDeNascimento(data : LocalDate) : void
+    + getIdade(data : LocalDate) : int
+    + getEmprestimos() : List<Emprestimo>
+    + emprestimosAtivos() : int
+    + estaSuspenso(data : LocalDate) : boolean
+    + aplicarSuspensao(diasAtraso : long, data : LocalDate) : void
+    + devolver(tombo : String, data : LocalDate) : void
+    + getReservas() : List<Reserva>
+    + temReservaPara(codigoDoItem : String) : boolean
+    + listarReservas() : List<ReservaView>
+    ~ restaurarSuspensao(dataFimSuspensao : LocalDate) : void
+    ~ restaurarEmprestimo(emprestimo : Emprestimo) : void
+    + paraView() : UsuarioView
+}
+
+class Emprestimo {
+    - id : String {readOnly}
+    - usuario : Usuario {readOnly}
+    - exemplar : Exemplar {readOnly}
+    - dataDoEmprestimo : LocalDate {readOnly}
+    - dataPrevista : LocalDate {readOnly}
+    - dataDaDevolucao : LocalDate
+
+    + getId() : String
+    + getUsuario() : Usuario
+    + getExemplar() : Exemplar
+    + getDataDoEmprestimo() : LocalDate
+    + getDataPrevista() : LocalDate
+    + getDataDaDevolucao() : LocalDate
+    + estaAtivo() : boolean
+    + estaAtrasadoEm(data : LocalDate) : boolean
+    + diasDeAtrasoEm(hoje : LocalDate) : long
+    + registrarDevolucao(data : LocalDate) : void
+    ~ restaurarDevolucao(data : LocalDate) : void
+    + paraView(hoje : LocalDate) : EmprestimoView
+}
+
+class Reserva {
+    - id : String {readOnly}
+    - codigoDoItem : String
+    - matricula : String
+    - nome : String
+    - dataDeReserva : LocalDate
+    - posicaoNaFila : int
+
+    + getId() : String
+    + getCodigoDoItem() : String
+    + getMatricula() : String
+    + getNome() : String
+    + getDataDeReserva() : LocalDate
+    + getPosicaoNaFila() : int
+    + pertenceAoUsuario(matricula : String) : boolean
+    + paraView() : ReservaView
+}
+
+
+' =========================================================
+' SERVIÇOS EM MEMÓRIA (pacote inicial)
+' =========================================================
+
+class BibliotecaInicial {
+    - acervo : AcervoEmMemoria
+    - usuarios : UsuariosEmMemoria
+    - emprestimos : EmprestimosEmMemoria
+    - relatorios : RelatoriosEmMemoria
+
+    + acervo() : AcervoService
+    + usuarios() : UsuarioService
+    + emprestimos() : EmprestimoService
+    + relatorios() : RelatorioService
+    + salvar() : void
+    + carregar() : void
+}
+
+class AcervoEmMemoria {
+    - itens : Map<String, Item>
+
+    + cadastrarItem(codigo : String, titulo : String, autoria : String, categoria : String, ano : int) : void
+    + buscarItem(codigo : String) : ItemView
+    + listarItens() : List<ItemView>
+    + buscarPorTitulo(trecho : String) : List<ItemView>
+    + buscarPorCategoria(categoria : String) : List<ItemView>
+    + adicionarExemplar(codigoDoItem : String, tombo : String) : void
+    + listarExemplares(codigoDoItem : String) : List<ExemplarView>
+    + baixarExemplar(tombo : String) : void
+    ~ todosOsItens() : Collection<Item>
+    ~ buscarItemOuFalhar(codigo : String) : Item
+    ~ buscarExemplarOuFalhar(tombo : String) : Exemplar
+}
+
+class UsuariosEmMemoria {
+    - usuarios : Map<String, Usuario>
+
+    + cadastrarUsuario(matricula : String, nome : String) : void
+    + buscarUsuario(matricula : String) : UsuarioView
+    + listarUsuarios() : List<UsuarioView>
+    + desativarUsuario(matricula : String) : void
+    + reativarUsuario(matricula : String) : void
+    ~ todos() : Collection<Usuario>
+    ~ buscarUsuarioOuFalhar(matricula : String) : Usuario
+}
+
+class EmprestimosEmMemoria {
+    - fonteDoAcervo : Supplier<AcervoEmMemoria>
+    - usuarios : UsuariosEmMemoria
+    - contadorDeEmprestimos : int
+    - contadorDeReservas : int
+
+    + emprestar(tombo : String, matricula : String, data : LocalDate) : String
+    + devolver(tombo : String, data : LocalDate) : void
+    + listarEmprestimosDoUsuario(matricula : String) : List<EmprestimoView>
+    + listarAtrasados(data : LocalDate) : List<EmprestimoView>
+    + reservar(codigoDoItem : String, matricula : String, data : LocalDate) : String
+    + listarReservas(codigoDoItem : String) : List<ReservaView>
+    + cancelarReserva(idDaReserva : String) : void
+    ~ restaurarContadores(maiorIdEmprestimo : int, maiorIdReserva : int) : void
+}
+
+class RelatoriosEmMemoria {
+    - {static} MAIS_EMPRESTADOS_PRIMEIRO : Comparator
+    - fonteDoAcervo : Supplier<AcervoEmMemoria>
+    - usuarios : UsuariosEmMemoria
+
+    + itensMaisEmprestados(n : int) : List<ItemView>
+    + emprestimosPorCategoria() : Map<String, Long>
+    + usuariosComAtraso(data : LocalDate) : List<UsuarioView>
+    + taxaDeOcupacaoDoAcervo() : double
+    + importarItensEmLote(arquivo : Path) : int
+    - todosOsEmprestimos() : Stream<Emprestimo>
+    - contarEmprestimosPorItem() : Map<Item, Long>
+}
+
+
+' =========================================================
+' PERSISTÊNCIA E TELA
+' =========================================================
+
+class ArquivoDeItens {
+    - arquivo : Path
+
+    + ArquivoDeItens(diretorio : Path)
+    + gravar(itens : List<LinhaDeItem>) : void
+    + ler() : List<LinhaDeItem>
+}
+
+class ArquivoDeBiblioteca {
+    - diretorio : Path
+
+    + ArquivoDeBiblioteca(diretorio : Path)
+    + gravar(dados : DadosBiblioteca) : void
+    + ler() : DadosBiblioteca
+}
+
+class DadosBiblioteca <<record>> {
+    itens, exemplares, usuarios, emprestimos, reservas
+}
+
+class LinhaDeItem {
+    - codigo : String
+    - titulo : String
+    - autoria : String
+    - categoria : String
+    - ano : int
+
+    + codigo() : String
+    + titulo() : String
+    + autoria() : String
+    + categoria() : String
+    + ano() : int
+}
+
+class DiretorioDeDados {
+    + {static} atual() : Path
+}
+
+class TelaDeConsulta {
+    - biblioteca : Biblioteca
+    - saida : PrintStream
+
+    + TelaDeConsulta(biblioteca : Biblioteca, saida : PrintStream)
+    + listarCategoria(categoria : String) : void
+}
+
+class Fabrica {
+    + {static} novaBiblioteca() : Biblioteca
+}
+
+
+' =========================================================
+' CONTRATO (congelado)
+' =========================================================
+
+interface Biblioteca {
+    + acervo() : AcervoService
+    + usuarios() : UsuarioService
+    + emprestimos() : EmprestimoService
+    + relatorios() : RelatorioService
+    + salvar() : void
+    + carregar() : void
+}
+
+interface AcervoService {
+    + cadastrarItem(codigo : String, titulo : String, autoria : String, categoria : String, ano : int) : void
+    + buscarItem(codigo : String) : ItemView
+    + listarItens() : List<ItemView>
+    + buscarPorTitulo(trecho : String) : List<ItemView>
+    + buscarPorCategoria(categoria : String) : List<ItemView>
+    + adicionarExemplar(codigoDoItem : String, tombo : String) : void
+    + listarExemplares(codigoDoItem : String) : List<ExemplarView>
+    + baixarExemplar(tombo : String) : void
+}
+
+interface UsuarioService {
+    + cadastrarUsuario(matricula : String, nome : String) : void
+    + buscarUsuario(matricula : String) : UsuarioView
+    + listarUsuarios() : List<UsuarioView>
+    + desativarUsuario(matricula : String) : void
+    + reativarUsuario(matricula : String) : void
+}
+
+interface EmprestimoService {
+    + LIMITE_DE_EMPRESTIMOS : int = 3
+    + PRAZO_EM_DIAS : int = 14
+    + emprestar(tombo : String, matricula : String, data : LocalDate) : String
+    + devolver(tombo : String, data : LocalDate) : void
+    + listarEmprestimosDoUsuario(matricula : String) : List<EmprestimoView>
+    + listarAtrasados(data : LocalDate) : List<EmprestimoView>
+    + reservar(codigoDoItem : String, matricula : String, data : LocalDate) : String
+    + listarReservas(codigoDoItem : String) : List<ReservaView>
+    + cancelarReserva(idDaReserva : String) : void
+}
+
+interface RelatorioService {
+    + itensMaisEmprestados(n : int) : List<ItemView>
+    + emprestimosPorCategoria() : Map<String, Long>
+    + usuariosComAtraso(data : LocalDate) : List<UsuarioView>
+    + taxaDeOcupacaoDoAcervo() : double
+    + importarItensEmLote(arquivo : Path) : int
+}
+
+class ItemView <<record>> {
+    codigo, titulo, autoria, categoria, ano
+    totalDeExemplares, exemplaresDisponiveis
+}
+
+class ExemplarView <<record>> {
+    tombo, codigoDoItem, status
+}
+
+class UsuarioView <<record>> {
+    matricula, nome, ativo, emprestimosAtivos
+}
+
+class EmprestimoView <<record>>
+class ReservaView <<record>>
+
+
+' =========================================================
+' IMPLEMENTAÇÃO DOS CONTRATOS
+' =========================================================
+
+BibliotecaInicial ..|> Biblioteca
+AcervoEmMemoria ..|> AcervoService
+UsuariosEmMemoria ..|> UsuarioService
+EmprestimosEmMemoria ..|> EmprestimoService
+RelatoriosEmMemoria ..|> RelatorioService
+
+
+' =========================================================
+' RELACIONAMENTOS DO DOMÍNIO
+' =========================================================
+
+Item "1" *-- "0..*" Exemplar : possui
+Item "1" *-- "0..*" Reserva : fila de espera (FIFO)
+Item --> ClassificacaoIndicativa
+Exemplar --> Item : pertence a
+Exemplar --> StatusExemplar
+Usuario "1" *-- "0..*" Emprestimo : histórico
+Usuario "1" *-- "0..*" Reserva : reservas
+Emprestimo --> Usuario
+Emprestimo --> Exemplar
+
+
+' =========================================================
+' RELACIONAMENTOS DOS SERVIÇOS
+' =========================================================
+
+BibliotecaInicial *-- AcervoEmMemoria
+BibliotecaInicial *-- UsuariosEmMemoria
+BibliotecaInicial *-- EmprestimosEmMemoria
+BibliotecaInicial *-- RelatoriosEmMemoria
+BibliotecaInicial ..> ArquivoDeBiblioteca : salvar / carregar
+ArquivoDeBiblioteca ..> DadosBiblioteca
+DadosBiblioteca ..> LinhaDeItem
+BibliotecaInicial ..> DiretorioDeDados
+BibliotecaInicial ..> LinhaDeItem
+
+AcervoEmMemoria "1" *-- "0..*" Item : gerencia (por código)
+UsuariosEmMemoria "1" *-- "0..*" Usuario : gerencia (por matrícula)
+
+EmprestimosEmMemoria --> AcervoEmMemoria : lê o acervo atual
+EmprestimosEmMemoria --> UsuariosEmMemoria
+RelatoriosEmMemoria --> AcervoEmMemoria : lê o acervo atual
+RelatoriosEmMemoria --> UsuariosEmMemoria
+RelatoriosEmMemoria ..> LinhaDeItem : importação em lote
+RelatoriosEmMemoria ..> Emprestimo : lê
+
+ArquivoDeItens ..> LinhaDeItem
+AcervoEmMemoria ..> ItemView : cria
+AcervoEmMemoria ..> ExemplarView : cria
+UsuariosEmMemoria ..> UsuarioView : cria
+EmprestimosEmMemoria ..> EmprestimoView : cria
+EmprestimosEmMemoria ..> ReservaView : cria
+
+Fabrica ..> BibliotecaInicial : cria
+TelaDeConsulta --> Biblioteca
+
+@enduml
